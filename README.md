@@ -46,6 +46,7 @@ Upstream base: `v1.33.0-pre`, merged 2026-12-10.
 
 ## Merging upstream
 
+- `.github/workflows` holds only `fork_release.yml`, because upstream's scheduled and CI workflows fill the fork's Actions with runs. A merge brings upstream's workflows back, so delete them again: `git ls-files .github/workflows | grep -v fork_release.yml | xargs git rm -q`.
 - Keep `crates/zed/RELEASE_CHANNEL` at `stable`. Preview tags set it to `preview`, which builds Zed Preview with separate app data.
 - For `Cargo.lock`, take upstream's version and run `cargo metadata` to add the fork's crates back.
 - GPUI is a git dependency on `zed-industries/gpui`, so the fork cannot patch it in this repository.
