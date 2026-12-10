@@ -33,9 +33,25 @@ env:
   # Optimization settings are upstream's (thin LTO). Only the debug info is trimmed, which
   # keeps the thin LTO link within a free runner's memory and disk and does not change speed.
   CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+  # The auto-updater compares it with the latest release; branch builds are revision 0.
+  ZED_FORK_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
+  check_tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches the app version
+        if: github.event_name == 'push'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/zed/Cargo.toml | head -n 1)
+          if [[ ! "$GITHUB_REF_NAME" =~ ^fork-v${version//./\\.}-[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME must be fork-v$version-<revision>"
+            exit 1
+          fi
+
   bundle_mac:
+    needs: check_tag
     if: github.event_name == 'push' || inputs.macos
     runs-on: macos-latest
     timeout-minutes: 360
@@ -65,6 +81,7 @@ jobs:
           if-no-files-found: error
 
   bundle_windows:
+    needs: check_tag
     if: github.event_name == 'push' || inputs.windows
     runs-on: windows-2022
     timeout-minutes: 360
