@@ -1,48 +1,56 @@
-# Zed
+> [!IMPORTANT]
+> Remove this line to confirm you've reviewed this PR before submitting.
 
-[![Zed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/zed-industries/zed/main/assets/badge/v0.json)](https://zed.dev)
-[![CI](https://github.com/zed-industries/zed/actions/workflows/run_tests.yml/badge.svg)](https://github.com/zed-industries/zed/actions/workflows/run_tests.yml)
+# Zed fork
 
-Welcome to Zed, a high-performance, multiplayer code editor from the creators of [Atom](https://github.com/atom/atom) and [Tree-sitter](https://github.com/tree-sitter/tree-sitter).
+A personal fork of [Zed](https://github.com/zed-industries/zed) on the `mine` branch. Upstream gets merged every few months, so this file lists what the fork adds on top.
 
----
+Upstream base: `v1.33.0-pre`, merged 2026-12-10.
 
-### Installation
+## Git
 
-On macOS, Linux, and Windows you can [download Zed directly](https://zed.dev/download) or install Zed via your local package manager ([macOS](https://zed.dev/docs/installation#macos)/[Linux](https://zed.dev/docs/linux#installing-via-a-package-manager)/[Windows](https://zed.dev/docs/windows#package-managers)).
+- Changelists in the Git Panel: named lists that changes can be dragged into or moved to from the context menu. They only appear with `git_panel.group_by: "status"`.
+- Staged files have their own color in tabs and panels.
+- Git Graph:
+  - branches sidebar, dock panel mode, the `git_graph::Toggle` action, and a saved column layout
+  - history editing on one or more commits: edit message, squash, drop, revert, cherry-pick, new branch from a commit, reset to a commit
+  - a push tab that lists outgoing commits and files before pushing
+  - per-branch fetch and an exclude toggle, remote branch delete, branch cleanup
+  - Git history for the editor selection
+  - cherry-pick or revert one file of a commit (also in the commit view)
+- Update and checkout offer to stash or to merge/rebase. A rebase that hits conflicts is rolled back.
+- Blame opens the commit filtered to the blamed file.
+- The commit message prompt includes the branch name.
 
-Other platforms are not yet available:
+## Editor and project panel
 
-- Web ([tracking discussion](https://github.com/zed-industries/zed/discussions/26195))
+- `editor::HungryBackspace`: when only whitespace precedes the cursor, one keystroke joins the line to the previous one.
+- `auto_fold: ["imports"]` folds the import block when a file opens. Import blocks also get a fold toggle in the gutter.
+- With `lsp_results_location: "picker"`, code lens locations open in the picker.
+- Project panel: Scope to This Folder (remembered per project) and Stop Tracking.
+- Less per-frame work in the editor gutter, the tab map and the git panels.
 
-### Developing Zed
+## Languages, tasks and extensions
 
-- [Building Zed for macOS](./docs/src/development/macos.md)
-- [Building Zed for Linux](./docs/src/development/linux.md)
-- [Building Zed for Windows](./docs/src/development/windows.md)
+- ReSharper as an opt-in C# language server: `languages.CSharp.language_servers: ["resharper"]`, configured on the C# settings page. It opens nested solutions, and its debugger worker adds a .NET debug adapter and a `dotnet` locator.
+- Extensions can provide tasks. The bundled `launch-tasks` extension generates build, run, watch and test tasks for .NET and npm projects.
+- Query overrides: `<config dir>/extension_overrides/<extension id>/languages/<language>/<query>.scm` is appended to the installed extension's query, so local additions survive extension updates.
 
-### Contributing
+## Secrets
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for ways you can contribute to Zed.
+- A secrets editor for sops files encrypted with age. It shows each file set as a matrix of keys by environment, unlocks passphrase-protected age keys and checks that every environment has the same keys. Settings: `sops.file_patterns`, `sops.age_key_file`.
 
-Also... we're hiring! Check out our [jobs](https://zed.dev/jobs) page for open roles.
+## Build, releases and updates
 
-### Licensing
+- The WebRTC stack is not built, so calls and screen sharing do not work.
+- The dev profile keeps only line tables, which keeps `target/` small.
+- Releases come from `.github/workflows/fork_release.yml`. Pushing a tag `fork-v<version>-<n>` publishes an unsigned macOS (Apple silicon) dmg and a Windows installer. `<version>` must match `crates/zed/Cargo.toml`, and `<n>` counts builds of that version.
+- Auto-update installs the latest release of this repository, not upstream's. It needs `"auto_update": true`.
 
-Zed source code is licensed primarily under GPL-3.0-or-later, with Apache-2.0 components where marked.
+## Merging upstream
 
-License information for third party dependencies must be correctly provided for CI to pass.
-
-We use [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) to automatically comply with open source licenses. If CI is failing, check the following:
-
-- Is it showing a `no license specified` error for a crate you've created? If so, add `publish = false` under `[package]` in your crate's Cargo.toml.
-- Is the error `failed to satisfy license requirements` for a dependency? If so, first determine what license the project has and whether this system is sufficient to comply with this license's requirements. If you're unsure, ask a lawyer. Once you've verified that this system is acceptable add the license's SPDX identifier to the `accepted` array in `script/licenses/zed-licenses.toml`.
-- Is `cargo-about` unable to find the license for a dependency? If so, add a clarification field at the end of `script/licenses/zed-licenses.toml`, as specified in the [cargo-about book](https://embarkstudios.github.io/cargo-about/cli/generate/config.html#crate-configuration).
-
-## Sponsorship
-
-Zed is developed by **Zed Industries, Inc.**, a for-profit company.
-
-If you’d like to financially support the project, you can do so via GitHub Sponsors.
-Sponsorships go directly to Zed Industries and are used as general company revenue.
-There are no perks or entitlements associated with sponsorship.
+- Keep `crates/zed/RELEASE_CHANNEL` at `stable`. Preview tags set it to `preview`, which builds Zed Preview with separate app data.
+- For `Cargo.lock`, take upstream's version and run `cargo metadata` to add the fork's crates back.
+- GPUI is a git dependency on `zed-industries/gpui`, so the fork cannot patch it in this repository.
+- Upstream deletes code it considers unused, and the fork may still call it. The fork keeps `Branch::tracking_status`, `Upstream::stripped_ref_name` and `UpstreamTracking::is_gone` in `crates/git` for this reason.
+- The Git Graph defaults to refs in the description column, so upstream tests that expect a separate Refs column need it turned on.
