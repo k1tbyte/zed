@@ -182,9 +182,10 @@ impl LspInstaller for ResharperLspAdapter {
         archive: &BackendArchive,
         container_dir: &PathBuf,
         _: &Arc<dyn LspAdapterDelegate>,
-    ) -> impl Send + Future<Output = Option<LanguageServerBinary>> + use<> {
+        _: AsyncApp,
+    ) -> impl Future<Output = Result<Option<LanguageServerBinary>>> + use<> {
         let version_dir = container_dir.join(&archive.directory);
-        async move { installed_binary(&version_dir).await }
+        async move { Ok(installed_binary(&version_dir).await) }
     }
 
     fn fetch_server_binary(
@@ -192,7 +193,8 @@ impl LspInstaller for ResharperLspAdapter {
         archive: BackendArchive,
         container_dir: PathBuf,
         delegate: &Arc<dyn LspAdapterDelegate>,
-    ) -> impl Send + Future<Output = Result<LanguageServerBinary>> + use<> {
+        _: AsyncApp,
+    ) -> impl Future<Output = Result<LanguageServerBinary>> + use<> {
         let delegate = delegate.clone();
         async move {
             let platform = platform()?;
@@ -215,6 +217,7 @@ impl LspInstaller for ResharperLspAdapter {
         &self,
         container_dir: PathBuf,
         _: &dyn LspAdapterDelegate,
+        _: AsyncApp,
     ) -> Option<LanguageServerBinary> {
         let backend_dir = installed_backend_dir(&container_dir).await?;
         Some(server_binary(&backend_dir))

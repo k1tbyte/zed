@@ -41,7 +41,6 @@ use language::{
     LanguageConfig, LanguageMatcher, LanguageName, LanguageQueries, LoadedLanguage, QueryFile,
     QueryFileContents, QueryFiles, Rope,
 };
-use node_runtime::NodeRuntime;
 use project::{ContextProviderWithTasks, Project};
 use release_channel::ReleaseChannel;
 use remote::{ConnectionState, RemoteClient, RemoteClientEvent};
@@ -323,7 +322,7 @@ pub fn init(
     extension_host_proxy: Arc<ExtensionHostProxy>,
     fs: Arc<dyn Fs>,
     client: Arc<Client>,
-    node_runtime: NodeRuntime,
+    managed_resources: Entity<managed_resources::ManagedResourceStore>,
     cx: &mut App,
 ) {
     let store = cx.new(move |cx| {
@@ -335,7 +334,7 @@ pub fn init(
             client.http_client(),
             client.http_client(),
             Some(client.telemetry().clone()),
-            node_runtime,
+            managed_resources,
             cx,
         )
     });
@@ -376,7 +375,7 @@ impl ExtensionStore {
         http_client: Arc<HttpClientWithUrl>,
         builder_client: Arc<dyn HttpClient>,
         telemetry: Option<Arc<Telemetry>>,
-        node_runtime: NodeRuntime,
+        managed_resources: Entity<managed_resources::ManagedResourceStore>,
         cx: &mut Context<Self>,
     ) -> Self {
         let work_dir = extensions_dir.join("work");
@@ -399,7 +398,7 @@ impl ExtensionStore {
             wasm_host: WasmHost::new(
                 fs.clone(),
                 http_client.clone(),
-                node_runtime,
+                managed_resources,
                 extension_host_proxy,
                 work_dir,
                 cx,
@@ -1655,7 +1654,7 @@ impl ExtensionStore {
                 this.update(cx, |_, cx| {
                     SettingsStore::update_global(cx, |store, _| {
                         for (language_name, rules) in semantic_token_rules_to_add {
-                            store.set_language_semantic_token_rules(language_name.0.clone(), rules);
+                            store.set_language_semantic_token_rules(language_name.0, rules);
                         }
                     })
                 })
@@ -1707,7 +1706,7 @@ impl ExtensionStore {
                             this.proxy.register_language_server(
                                 extension.clone(),
                                 language_server_id.clone(),
-                                language.clone(),
+                                language,
                             );
                         }
                     }

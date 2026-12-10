@@ -52,13 +52,14 @@ impl EditorSnapshot {
             }
         }
 
-        // This runs for every visible row of every frame, so the syntax tree is only
-        // consulted for rows that could show the toggle.
+        if !folded && !row_contains_cursor && !self.gutter_hovered {
+            return None;
+        }
+
         let shows_toggle = folded
-            || ((row_contains_cursor || self.gutter_hovered)
-                && (is_foldable
-                    || (!self.use_lsp_folding_ranges && self.starts_indent(buffer_row))
-                    || self.import_block_starting_at(buffer_row).is_some()));
+            || is_foldable
+            || (!self.use_lsp_folding_ranges && self.starts_indent(buffer_row))
+            || self.import_block_starting_at(buffer_row).is_some();
 
         if shows_toggle {
             Some(
@@ -328,6 +329,69 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.fold_at_level(&actions::FoldAtLevel(9), window, cx);
+    }
+
+    /// Folds the document at the level derived from the newest selection's line
+    /// indentation.
+    ///
+    /// Empty and white-space only lines are ignored.
+    pub fn fold_at_current_indentation_level(
+        &mut self,
+        _: &actions::FoldAtCurrentIndentationLevel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.buffer().read(cx).is_singleton() {
+            return;
+        }
+
+        let display_snapshot = self.display_snapshot(cx);
+        let buffer_snapshot = self.buffer.read(cx).snapshot(cx);
+        let row = MultiBufferRow(
+            self.selections
+                .newest::<Point>(&display_snapshot)
+                .head()
+                .row,
+        );
+
+        if buffer_snapshot.is_line_blank(row) {
+            return;
+        }
+
+        let mut current_level = 1;
+        let mut current_row = 0;
+        while current_row < row.0 {
+            match self
+                .snapshot(window, cx)
+                .crease_for_buffer_row(MultiBufferRow(current_row))
+            {
+                Some(crease) => {
+                    let crease_range = crease.range();
+
+                    if row.0 > crease_range.end.row {
+                        current_row = (current_row + 1).max(crease_range.end.row);
+                    } else if row.0 < crease_range.end.row {
+                        current_row += 1;
+                        current_level += 1;
+                    } else {
+                        let row_indent = buffer_snapshot.line_indent_for_row(row).raw_len();
+                        let crease_indent = buffer_snapshot
+                            .line_indent_for_row(MultiBufferRow(crease_range.start.row))
+                            .raw_len();
+
+                        if row_indent > crease_indent {
+                            current_row += 1;
+                            current_level += 1;
+                        } else {
+                            current_row = (current_row + 1).max(crease_range.end.row);
+                        }
+                    }
+                }
+                None => current_row += 1,
+            }
+        }
+
+        self.fold_at_level(&actions::FoldAtLevel(current_level), window, cx);
     }
 
     pub fn fold_all(&mut self, _: &actions::FoldAll, window: &mut Window, cx: &mut Context<Self>) {
@@ -698,21 +762,6 @@ impl Editor {
             display_map.disable_header_for_buffer(buffer_id, cx);
         });
         cx.notify();
-    }
-
-    /// Removes any folds with the given ranges.
-    pub fn remove_folds_with_type<T: ToOffset + Clone>(
-        &mut self,
-        ranges: &[Range<T>],
-        type_id: TypeId,
-        auto_scroll: bool,
-        cx: &mut Context<Self>,
-    ) {
-        self.remove_folds_with(ranges, auto_scroll, cx, |map, cx| {
-            map.remove_folds_with_type(ranges.iter().cloned(), type_id, cx)
-        });
-        self.folds_did_change(cx);
-        self.inlay_hint_visibility_changed(cx);
     }
 
     pub fn update_renderer_widths(
